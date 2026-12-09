@@ -1,12 +1,9 @@
-# Treino
+# Dieta e Treino
 
-Rotina de treino em dois treinos alternados (A e B) e acompanhamento diário a partir de 10/11/2026.
-Site estático, sem build, feito para o GitHub Pages.
+Página simples (GitHub Pages, sem build) com o consumo por dia e por mês.
 
-- `index.html`: a página
-- `dados/treinos.js`: o plano (exercícios) e os registros de cada dia treinado
-- `js/app.js`: cálculos e gráficos (calendário, mês em anel, semanas, histórico)
-- `js/corpo.js`: mapa muscular em SVG
-- `css/estilo.css`: visual
+- `dados/refeicoes.csv`: uma linha por alimento: `data,refeicao,alimento,qtd_g,kcal,prot,carb,gord`
+- `dados/dias.csv`: uma linha por dia (treino, cardio, observação): `data,treino,cardio_min,obs`
+- `index.html`: a página, que lê os CSVs a cada abertura
 
-Para registrar um treino, basta acrescentar um item em `registros` no arquivo `dados/treinos.js`.
+Para atualizar, edite os CSVs e envie. A página busca os dados sem cache, então aparecem assim que o Pages publicar (cerca de 1 minuto).
