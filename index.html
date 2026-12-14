@@ -25,12 +25,17 @@
   tr.total td { font-weight: 600; background: #f6f8fa; }
   .obs { white-space: normal; color: #57606a; text-align: left; min-width: 160px; max-width: 240px; }
   .vazio { color: #8c959f; }
+  .perfil { color: #57606a; margin: -6px 0 12px; }
+  .perfil b { color: #1f2328; }
+  .deficit { color: #1a7f37; }
+  .excesso { color: #cf222e; }
   .info { color: #57606a; font-size: 12px; margin-top: 10px; }
 </style>
 </head>
 <body>
 <div class="pagina">
 <h1>Dieta e Treino</h1>
+<div class="perfil" id="perfil"></div>
 
 <div class="barra">
   <button id="bt-dia" class="ativo">Por dia</button>
@@ -83,7 +88,27 @@ const nomeMes = m => { const [a, mm] = m.split("-"); return MESES[+mm - 1] + "/"
 const nomeDia = d => { const [a, m, dd] = d.split("-"); const dt = new Date(+a, +m - 1, +dd); return dd + "/" + m + " (" + SEMANA[dt.getDay()] + ")"; };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
+let gasto = 0;      // gasto diário estimado (kcal), calculado do perfil
 let dias = {};      // "AAAA-MM-DD" -> { itens, kcal, prot, carb, gord, treino, cardio, obs }
+
+// TMB pela fórmula de Mifflin-St Jeor; gasto diário = TMB × fator de atividade.
+function lerPerfil(linhas) {
+  const p = Object.fromEntries(linhas.map(l => [l.chave, l.valor]));
+  const peso = num(p.peso_kg), alt = num(p.altura_cm), idade = num(p.idade);
+  const el = document.getElementById("perfil");
+  if (!peso || !alt || !idade) { gasto = 0; el.textContent = ""; return; }
+  const tmb = 10 * peso + 6.25 * alt - 5 * idade + (String(p.sexo).toUpperCase() === "F" ? -161 : 5);
+  gasto = tmb * (num(p.fator_atividade) || 1.2);
+  el.innerHTML = `${fmt(peso)} kg · ${(alt / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 })} m · ${fmt(idade)} anos — `
+    + `TMB <b>${fmt(tmb)} kcal</b> · gasto diário <b>${fmt(gasto)} kcal</b> (sem contar treino)`;
+}
+
+// Consumo menos gasto: negativo (verde) é déficit, positivo (vermelho) é excesso.
+function saldo(kcal) {
+  if (!gasto) return '<span class="vazio">—</span>';
+  const s = kcal - gasto;
+  return `<span class="${s <= 0 ? "deficit" : "excesso"}">${s > 0 ? "+" : ""}${fmt(s)}</span>`;
+}
 let modo = "dia";
 const abertos = new Set();
 
@@ -117,23 +142,23 @@ function tabelaDias() {
   const filtro = document.getElementById("filtro-mes").value;
   const lista = Object.keys(dias).filter(d => !filtro || d.startsWith(filtro)).sort().reverse();
   if (!lista.length) return '<p class="vazio">Nenhum registro.</p>';
-  let h = "<table><tr><th>Dia</th><th>kcal</th><th>Prot (g)</th><th>Carb (g)</th><th>Gord (g)</th><th class='txt'>Treino</th><th>Cardio</th><th class='txt'>Obs</th></tr>";
+  let h = "<table><tr><th>Dia</th><th>kcal</th><th>Saldo</th><th>Prot (g)</th><th>Carb (g)</th><th>Gord (g)</th><th class='txt'>Treino</th><th>Cardio</th><th class='txt'>Obs</th></tr>";
   const t = { kcal: 0, prot: 0, carb: 0, gord: 0, treinos: 0 };
   for (const k of lista) {
     const d = dias[k];
     t.kcal += d.kcal; t.prot += d.prot; t.carb += d.carb; t.gord += d.gord;
     if (d.treino) t.treinos++;
     const seta = d.itens.length ? (abertos.has(k) ? "▾ " : "▸ ") : "";
-    h += `<tr class="dia" data-dia="${k}"><td>${seta}${nomeDia(k)}</td><td>${fmt(d.kcal)}</td><td>${fmt(d.prot)}</td><td>${fmt(d.carb)}</td><td>${fmt(d.gord)}</td>`
+    h += `<tr class="dia" data-dia="${k}"><td>${seta}${nomeDia(k)}</td><td>${fmt(d.kcal)}</td><td>${saldo(d.kcal)}</td><td>${fmt(d.prot)}</td><td>${fmt(d.carb)}</td><td>${fmt(d.gord)}</td>`
       + `<td class="txt">${esc(d.treino) || '<span class="vazio">—</span>'}</td><td>${d.cardio ? fmt(d.cardio) + " min" : '<span class="vazio">—</span>'}</td><td class="obs">${esc(d.obs)}</td></tr>`;
     if (abertos.has(k)) {
       for (const i of d.itens) {
-        h += `<tr class="item"><td>${esc(i.refeicao)}: ${esc(i.alimento)}${i.qtd_g ? " · " + esc(i.qtd_g) + " g" : ""}</td><td>${fmt(num(i.kcal))}</td><td>${fmt(num(i.prot))}</td><td>${fmt(num(i.carb))}</td><td>${fmt(num(i.gord))}</td><td colspan="3"></td></tr>`;
+        h += `<tr class="item"><td>${esc(i.refeicao)}: ${esc(i.alimento)}${i.qtd_g ? " · " + esc(i.qtd_g) + " g" : ""}</td><td>${fmt(num(i.kcal))}</td><td></td><td>${fmt(num(i.prot))}</td><td>${fmt(num(i.carb))}</td><td>${fmt(num(i.gord))}</td><td colspan="3"></td></tr>`;
       }
     }
   }
   const n = lista.length;
-  h += `<tr class="total"><td>Média (${n} dia${n > 1 ? "s" : ""})</td><td>${fmt(t.kcal / n)}</td><td>${fmt(t.prot / n)}</td><td>${fmt(t.carb / n)}</td><td>${fmt(t.gord / n)}</td><td class="txt">${t.treinos} treino${t.treinos === 1 ? "" : "s"}</td><td colspan="2"></td></tr>`;
+  h += `<tr class="total"><td>Média (${n} dia${n > 1 ? "s" : ""})</td><td>${fmt(t.kcal / n)}</td><td>${saldo(t.kcal / n)}</td><td>${fmt(t.prot / n)}</td><td>${fmt(t.carb / n)}</td><td>${fmt(t.gord / n)}</td><td class="txt">${t.treinos} treino${t.treinos === 1 ? "" : "s"}</td><td colspan="2"></td></tr>`;
   return h + "</table>";
 }
 
@@ -146,10 +171,10 @@ function tabelaMeses() {
   }
   const lista = Object.keys(meses).sort().reverse();
   if (!lista.length) return '<p class="vazio">Nenhum registro.</p>';
-  let h = "<table><tr><th>Mês</th><th>Dias</th><th>kcal total</th><th>kcal/dia</th><th>Prot/dia</th><th>Carb/dia</th><th>Gord/dia</th><th>Treinos</th><th>Cardio</th></tr>";
+  let h = "<table><tr><th>Mês</th><th>Dias</th><th>kcal total</th><th>kcal/dia</th><th>Saldo/dia</th><th>Prot/dia</th><th>Carb/dia</th><th>Gord/dia</th><th>Treinos</th><th>Cardio</th></tr>";
   for (const k of lista) {
     const m = meses[k];
-    h += `<tr><td>${nomeMes(k)}</td><td>${m.dias}</td><td>${fmt(m.kcal)}</td><td>${fmt(m.kcal / m.dias)}</td><td>${fmt(m.prot / m.dias)}</td><td>${fmt(m.carb / m.dias)}</td><td>${fmt(m.gord / m.dias)}</td><td>${m.treinos}</td><td>${m.cardio ? fmt(m.cardio) + " min" : "—"}</td></tr>`;
+    h += `<tr><td>${nomeMes(k)}</td><td>${m.dias}</td><td>${fmt(m.kcal)}</td><td>${fmt(m.kcal / m.dias)}</td><td>${saldo(m.kcal / m.dias)}</td><td>${fmt(m.prot / m.dias)}</td><td>${fmt(m.carb / m.dias)}</td><td>${fmt(m.gord / m.dias)}</td><td>${m.treinos}</td><td>${m.cardio ? fmt(m.cardio) + " min" : "—"}</td></tr>`;
   }
   return h + "</table>";
 }
@@ -174,7 +199,8 @@ document.getElementById("saida").onclick = e => {
 
 async function carregar() {
   try {
-    const [refeicoes, registros] = await Promise.all([baixar("dados/refeicoes.csv"), baixar("dados/dias.csv")]);
+    const [refeicoes, registros, perfil] = await Promise.all([baixar("dados/refeicoes.csv"), baixar("dados/dias.csv"), baixar("dados/perfil.csv")]);
+    lerPerfil(perfil);
     montar(refeicoes, registros);
     desenhar();
     document.getElementById("info").textContent = "Dados lidos às " + new Date().toLocaleTimeString("pt-BR") + ". Clique num dia para ver o que foi comido.";
