@@ -2,5 +2,8 @@ chave,valor
 peso_kg,92
 altura_cm,180
 idade,22
-sexo,M
-fator_atividade,1.2
+gasto_kcal,2150
+meta_kcal,1750
+meta_prot,180
+meta_carb,100
+meta_gord,70
