@@ -40,26 +40,22 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;",
 
 const $ = id => document.getElementById(id);
 const iso = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+const CAMPOS = ["kcal", "prot", "carb", "gord"];
 
 let gasto = 0;      // gasto diário estimado (kcal), de dados/perfil.csv
 let meta = {};      // metas diárias: kcal, prot, carb, gord
 let dias = {};      // "AAAA-MM-DD" -> { itens, kcal, prot, carb, gord, obs }
 let hoje = iso(new Date());
-const abertos = new Set([hoje]);
+const abertos = new Set();
 
-// Regra das cores. O dia só recebe nota depois de terminar (ou se já passou da meta).
-const ESTADOS = {
-  verde: "No déficit", amarelo: "Quase passou", vermelho: "Passou",
-  andamento: "Em andamento", incompleto: "Incompleto"
-};
-function estado(kcal, data) {
-  if (!meta.kcal || !gasto) return "incompleto";
+// Cor do dia: verde até a meta, amarelo até o gasto, vermelho acima do gasto.
+// Sem cor: dia de hoje ainda dentro da meta, ou dia com menos da metade da meta (faltou lançar).
+function cor(kcal, data) {
+  if (!meta.kcal || !gasto) return "";
   if (kcal > gasto) return "vermelho";
   if (kcal > meta.kcal) return "amarelo";
-  if (data && data >= hoje) return "andamento";
-  return kcal < meta.kcal / 2 ? "incompleto" : "verde";   // menos da metade da meta: faltou lançar ou comeu pouco demais
+  return data >= hoje || kcal < meta.kcal / 2 ? "" : "verde";
 }
-const fechado = data => data < hoje;
 
 const PENDENTE = '<span class="pendente">a preencher</span>';
 // Valor sem número no perfil.csv (ex.: "pendente") aparece como "a preencher".
@@ -86,138 +82,71 @@ function montar(refeicoes, registros) {
     if (!r.data) continue;
     const d = dia(r.data);
     d.itens.push(r);
-    for (const c of ["kcal", "prot", "carb", "gord"]) d[c] += num(r[c]);
+    for (const c of CAMPOS) d[c] += num(r[c]);
   }
   for (const r of registros) {
     if (r.data) dia(r.data).obs = [dia(r.data).obs, r.obs].filter(Boolean).join(" · ");
   }
-  const meses = [...new Set([hoje, ...Object.keys(dias)].map(d => d.slice(0, 7)))].sort().reverse();
-  const atual = $("filtro-mes").value;
-  $("filtro-mes").innerHTML = meses.map(m => `<option value="${m}">${nomeMes(m)}</option>`).join("");
-  $("filtro-mes").value = meses.includes(atual) ? atual : meses[0];
 }
 
-// Média dos dias já encerrados e com lançamento completo.
-function media(lista) {
-  const ok = lista.filter(k => fechado(k) && estado(dias[k].kcal, k) !== "incompleto");
-  if (!ok.length) return null;
-  const m = { n: ok.length };
-  for (const c of ["kcal", "prot", "carb", "gord"]) m[c] = ok.reduce((s, k) => s + dias[k][c], 0) / ok.length;
-  return m;
-}
-
-const saldo = kcal => !gasto ? "—" : (kcal > gasto ? "+" : "") + fmt(kcal - gasto);
-const macro = (v, c) => !meta[c] ? fmt(v)
-  : c === "prot" ? (v >= meta[c] ? `<span class="bom">${fmt(v)}</span>` : fmt(v))
-  : (v > meta[c] ? `<span class="ruim">${fmt(v)}</span>` : fmt(v));
-const trilho = (v, total, cor) => `<div class="trilho"><i class="${cor || ""}" style="width:${total ? Math.min(100, v / total * 100) : 0}%"></i></div>`;
-const etiqueta = e => `<span class="etiqueta ${e}">${ESTADOS[e]}</span>`;
+const trilho = (v, total, c) => `<div class="trilho"><i class="${c}" style="width:${total ? Math.min(100, v / total * 100) : 0}%"></i></div>`;
 
 function desenharHoje() {
   const d = dias[hoje] || { kcal: 0, prot: 0, carb: 0, gord: 0 };
-  const e = estado(d.kcal, hoje);
   $("hoje-data").textContent = nomeDia(hoje);
   $("hoje").innerHTML = [["Calorias", "kcal", "kcal"], ["Proteína", "prot", "g"], ["Carboidrato", "carb", "g"], ["Gordura", "gord", "g"]].map(([nome, c, un]) => {
     const v = d[c], m = meta[c], falta = m - v;
-    const cor = c === "kcal" ? (e === "andamento" ? "" : e) : c === "prot" ? (v >= m ? "verde" : "") : (v > m ? "vermelho" : "");
+    const pinta = c === "kcal" ? cor(v, hoje) : c === "prot" ? (v >= m ? "verde" : "") : (v > m ? "vermelho" : "");
     const nota = !m ? "Meta a preencher"
       : c === "prot" ? (falta > 0 ? `Faltam ${fmt(falta)} g` : "Meta batida")
       : falta >= 0 ? `Ainda cabem ${fmt(falta)} ${un}` : `${fmt(-falta)} ${un} acima da meta`;
     const alvo = m ? `${c === "prot" ? "de no mínimo" : "de até"} ${fmt(m)} ${un}` : un;
-    return `<div class="cartao medida"><div>${nome}</div><div class="valor">${fmt(v)} <small>${alvo}</small></div>${trilho(v, m, cor)}<small>${nota}</small></div>`;
+    return `<div class="cartao medida"><div>${nome}</div><div class="valor">${fmt(v)} <small>${alvo}</small></div>${trilho(v, m, pinta)}<small>${nota}</small></div>`;
   }).join("");
 }
 
-function desenharCalendario(mes) {
-  const [a, m] = mes.split("-").map(Number);
-  const inicio = new Date(a, m - 1, 1), ultimo = new Date(a, m, 0).getDate();
-  let h = SEMANA.map(s => `<div class="cab">${s}</div>`).join("") + '<div class="cab" style="padding-left:10px">média</div>';
-  let n = 1 - inicio.getDay();
-  while (n <= ultimo) {
-    const semana = [];
-    for (let i = 0; i < 7; i++, n++) {
-      if (n < 1 || n > ultimo) { h += '<div class="celula fora"></div>'; continue; }
-      const k = mes + "-" + String(n).padStart(2, "0"), d = dias[k];
-      if (!d || !d.itens.length) { h += `<div class="celula"><span>${n}</span></div>`; continue; }
-      semana.push(k);
-      const e = estado(d.kcal, k);
-      h += `<button class="celula ${e}" data-dia="${k}" title="${ESTADOS[e]}" aria-label="${nomeDia(k)}: ${fmt(d.kcal)} kcal, ${ESTADOS[e]}"><span>${n}</span><b>${fmt(d.kcal)}</b></button>`;
+const saldo = kcal => !gasto ? "—" : (kcal > gasto ? "+" : "") + fmt(kcal - gasto);
+const celulas = (d, c) => `<td${c ? ` class="${c}"` : ""}>${fmt(d.kcal)}</td><td>${saldo(d.kcal)}</td><td>${fmt(d.prot)}</td><td>${fmt(d.carb)}</td><td>${fmt(d.gord)}</td>`;
+
+// Média do mês, só com dias encerrados e com lançamento completo.
+function linhaMes(mes, lista) {
+  const ok = lista.filter(k => k < hoje && cor(dias[k].kcal, k));
+  if (!ok.length) return `<tr class="mes"><td>${nomeMes(mes)}</td><td colspan="5"></td></tr>`;
+  const m = {};
+  for (const c of CAMPOS) m[c] = ok.reduce((s, k) => s + dias[k][c], 0) / ok.length;
+  return `<tr class="mes"><td>${nomeMes(mes)} · média de ${ok.length} dia${ok.length > 1 ? "s" : ""}</td>${celulas(m, cor(m.kcal, ""))}</tr>`;
+}
+
+function desenharPlanilha() {
+  const th = (nome, v, texto) => `<th>${nome}${v ? `<br><small>${texto} ${fmt(v)}</small>` : ""}</th>`;
+  let h = "<table><tr><th>Dia</th>" + th("kcal", meta.kcal, "até") + th("Saldo", gasto && meta.kcal && meta.kcal - gasto, "meta")
+    + th("Prot (g)", meta.prot, "mín.") + th("Carb (g)", meta.carb, "até") + th("Gord (g)", meta.gord, "até") + "</tr>";
+  const todos = Object.keys(dias).sort().reverse();
+  if (!todos.length) h += '<tr><td colspan="6">Nenhum registro ainda.</td></tr>';
+  for (const mes of [...new Set(todos.map(d => d.slice(0, 7)))]) {
+    const lista = todos.filter(d => d.startsWith(mes));
+    h += linhaMes(mes, lista);
+    for (const k of lista) {
+      const d = dias[k], aberto = abertos.has(k), c = cor(d.kcal, k);
+      h += `<tr class="dia" data-dia="${k}"><td><button class="abrir" aria-expanded="${aberto}">${nomeDia(k)}</button></td>${celulas(d, c)}</tr>`;
+      if (!aberto) continue;
+      for (const i of d.itens) {
+        const qtd = i.qtd_g && !/ ml\)/.test(i.alimento) ? ` · ${esc(i.qtd_g)} g` : "";
+        h += `<tr class="item"><td>${esc(i.refeicao)}: ${esc(i.alimento)}${qtd}</td><td>${fmt(num(i.kcal))}</td><td></td><td>${fmt(num(i.prot))}</td><td>${fmt(num(i.carb))}</td><td>${fmt(num(i.gord))}</td></tr>`;
+      }
+      if (d.obs) h += `<tr class="item"><td colspan="6">Obs.: ${esc(d.obs)}</td></tr>`;
     }
-    const s = media(semana);
-    h += `<div class="semana">${s ? fmt(s.kcal) + trilho(s.kcal, gasto, estado(s.kcal)) : ""}</div>`;
   }
-  $("calendario").innerHTML = h;
-  const faixa = meta.kcal && gasto;
-  $("legenda").innerHTML = [
-    ["verde", faixa ? `No déficit: até ${fmt(meta.kcal)}` : "No déficit"],
-    ["amarelo", faixa ? `Quase passou: até ${fmt(gasto)}` : "Quase passou"],
-    ["vermelho", faixa ? `Passou: mais de ${fmt(gasto)}` : "Passou"],
-    ["andamento", "Em andamento"],
-    ["incompleto", faixa ? `Incompleto: menos de ${fmt(meta.kcal / 2)}` : "Incompleto"]
-  ].map(([e, t]) => `<span><i class="${e}"></i>${t}</span>`).join("");
+  $("planilha").innerHTML = h + "</table>";
 }
 
-function cabecalho() {
-  const th = (nome, v, texto) => `<th>${nome}<br><small>${v ? texto + " " + fmt(v) : "a preencher"}</small></th>`;
-  return th("kcal", meta.kcal, "até") + th("Saldo", gasto && meta.kcal && meta.kcal - gasto, "meta")
-    + th("Prot (g)", meta.prot, "mín.") + th("Carb (g)", meta.carb, "até") + th("Gord (g)", meta.gord, "até");
-}
-const celulas = d => `<td>${fmt(d.kcal)}</td><td>${saldo(d.kcal)}</td><td>${macro(d.prot, "prot")}</td><td>${macro(d.carb, "carb")}</td><td>${macro(d.gord, "gord")}</td>`;
-
-function desenharDias(mes) {
-  const lista = Object.keys(dias).filter(d => d.startsWith(mes)).sort().reverse();
-  let h = `<table><tr><th>Dia</th><th class="esq">Resultado</th>${cabecalho()}</tr>`;
-  if (!lista.length) h += '<tr><td colspan="7" class="vazio">Nenhum registro neste mês.</td></tr>';
-  for (const k of lista) {
-    const d = dias[k], aberto = abertos.has(k);
-    h += `<tr class="dia" data-dia="${k}" id="d-${k}"><td><button class="abrir" aria-expanded="${aberto}">${nomeDia(k)}</button></td><td class="esq">${etiqueta(estado(d.kcal, k))}</td>${celulas(d)}</tr>`;
-    if (!aberto) continue;
-    for (const i of d.itens) {
-      const qtd = i.qtd_g && !/ ml\)/.test(i.alimento) ? ` · ${esc(i.qtd_g)} g` : "";
-      h += `<tr class="item"><td colspan="2">${esc(i.refeicao)}: ${esc(i.alimento)}${qtd}</td><td>${fmt(num(i.kcal))}</td><td></td><td>${fmt(num(i.prot))}</td><td>${fmt(num(i.carb))}</td><td>${fmt(num(i.gord))}</td></tr>`;
-    }
-    if (d.obs) h += `<tr class="item"><td colspan="7">Obs.: ${esc(d.obs)}</td></tr>`;
-  }
-  const m = media(lista);
-  if (m) h += `<tr class="total"><td colspan="2">Média (${m.n} dia${m.n > 1 ? "s" : ""} encerrado${m.n > 1 ? "s" : ""})</td>${celulas(m)}</tr>`;
-  $("dias").innerHTML = h + "</table>";
-}
-
-function desenharMeses() {
-  const meses = [...new Set(Object.keys(dias).map(d => d.slice(0, 7)))].sort().reverse();
-  let h = `<table><tr><th>Mês</th><th class="esq">Dias</th>${cabecalho()}</tr>`;
-  if (!meses.length) h += '<tr><td colspan="7" class="vazio">Nenhum registro ainda.</td></tr>';
-  for (const k of meses) {
-    const lista = Object.keys(dias).filter(d => d.startsWith(k)), m = media(lista);
-    const conta = ["verde", "amarelo", "vermelho"].map(e => {
-      const n = lista.filter(d => fechado(d) && estado(dias[d].kcal, d) === e).length;
-      return `<span class="etiqueta ${e}" title="${ESTADOS[e]}">${n}</span>`;
-    }).join(" ");
-    h += `<tr><td><b>${nomeMes(k)}</b></td><td class="esq">${conta}</td>${m ? celulas(m) : '<td colspan="5" class="vazio">A média aparece quando o primeiro dia encerrar.</td>'}</tr>`;
-  }
-  $("meses").innerHTML = h + "</table>";
-}
-
-function desenhar() {
-  const mes = $("filtro-mes").value;
-  desenharHoje(); desenharCalendario(mes); desenharDias(mes); desenharMeses();
-}
-
-$("filtro-mes").onchange = desenhar;
-$("dias").onclick = e => {
+$("planilha").onclick = e => {
   const tr = e.target.closest("tr.dia");
   if (!tr) return;
   const k = tr.dataset.dia;
   abertos.has(k) ? abertos.delete(k) : abertos.add(k);
-  desenhar();
-  document.querySelector(`#d-${CSS.escape(k)} .abrir`).focus({ preventScroll: true });
-};
-$("calendario").onclick = e => {
-  const c = e.target.closest("button.celula");
-  if (!c) return;
-  abertos.add(c.dataset.dia);
-  desenhar();
-  document.getElementById("d-" + c.dataset.dia).scrollIntoView({ block: "nearest" });
+  desenharPlanilha();
+  document.querySelector(`tr[data-dia="${k}"] .abrir`).focus({ preventScroll: true });
 };
 
 async function carregar() {
@@ -226,8 +155,9 @@ async function carregar() {
     const [refeicoes, registros, perfil] = await Promise.all([baixar("dados/refeicoes.csv"), baixar("dados/dias.csv"), baixar("dados/perfil.csv")]);
     lerPerfil(perfil);
     montar(refeicoes, registros);
-    desenhar();
-    $("info").textContent = "Dados lidos às " + new Date().toLocaleTimeString("pt-BR") + ". Clique num dia para ver o que foi comido. Médias só com dias encerrados e completos.";
+    desenharHoje();
+    desenharPlanilha();
+    $("info").textContent = "Clique num dia para ver o que foi comido.";
   } catch (e) {
     $("info").textContent = "Não consegui ler os dados: " + e.message;
   }

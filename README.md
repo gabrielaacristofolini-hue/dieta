@@ -13,6 +13,6 @@ Cada pasta tem os próprios dados em `dados/`:
 
 `app.js` e `estilo.css`, na raiz, são compartilhados pelas duas páginas. Ao mudar um deles, aumente o `?v=` nos `index.html`.
 
-Cores do dia: verde até a meta de kcal, amarelo entre a meta e o gasto, vermelho acima do gasto. O dia de hoje fica "em andamento" e dias com menos da metade da meta ficam "incompleto".
+Cores do dia: verde até a meta de kcal, amarelo entre a meta e o gasto, vermelho acima do gasto. Ficam sem cor o dia de hoje (enquanto não passar da meta) e dias com menos da metade da meta.
 
 Para atualizar, edite os CSVs e envie. Os dados aparecem assim que o Pages publicar (cerca de 1 minuto).

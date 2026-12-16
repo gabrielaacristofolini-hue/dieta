@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dieta · Kakau</title>
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../estilo.css?v=2">
+<link rel="stylesheet" href="../estilo.css?v=4">
 </head>
 <body>
 <div class="pagina">
@@ -17,28 +17,12 @@
   <div class="perfil" id="perfil"></div>
 </header>
 
-<section>
-  <div class="titulo"><h2>Hoje</h2><small id="hoje-data"></small></div>
-  <div class="hoje" id="hoje"></div>
-</section>
+<h2>Hoje <small id="hoje-data"></small></h2>
+<div class="hoje" id="hoje"></div>
 
-<div class="colunas">
-  <section>
-    <div class="titulo"><h2>Calendário</h2><select id="filtro-mes" aria-label="Mês"></select></div>
-    <div class="cartao"><div class="calendario" id="calendario"></div><div class="legenda" id="legenda"></div></div>
-  </section>
-  <section>
-    <div class="titulo"><h2>Por dia</h2></div>
-    <div class="cartao tabela" id="dias"></div>
-  </section>
-</div>
-
-<section>
-  <div class="titulo"><h2>Por mês</h2><small>média por dia</small></div>
-  <div class="cartao tabela" id="meses"></div>
-</section>
+<div class="planilha" id="planilha"></div>
 <div class="info" id="info">Carregando…</div>
 </div>
-<script src="../app.js?v=2"></script>
+<script src="../app.js?v=4"></script>
 </body>
 </html>
