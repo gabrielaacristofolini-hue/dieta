@@ -2,8 +2,8 @@ chave,valor
 peso_kg,pendente
 altura_cm,pendente
 idade,pendente
-gasto_kcal,pendente
-meta_kcal,pendente
-meta_prot,pendente
-meta_carb,pendente
-meta_gord,pendente
+gasto_kcal,1700
+meta_kcal,1400
+meta_prot,115
+meta_carb,120
+meta_gord,50
