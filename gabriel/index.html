@@ -5,23 +5,40 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dieta · Gabriel</title>
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../estilo.css">
+<link rel="stylesheet" href="../estilo.css?v=2">
 </head>
 <body>
 <div class="pagina">
-<h1>Dieta · Gabriel</h1>
-<div class="perfil" id="perfil"></div>
+<header>
+  <div class="topo">
+    <h1>Dieta do Gabriel</h1>
+    <nav class="abas"><a href="../gabriel/" aria-current="page">Gabriel</a><a href="../kakau/">Kakau</a></nav>
+  </div>
+  <div class="perfil" id="perfil"></div>
+</header>
 
-<div class="barra">
-  <button id="bt-dia" class="ativo">Por dia</button>
-  <button id="bt-mes">Por mês</button>
-  <select id="filtro-mes"></select>
-  <a class="pessoas" href="../kakau/">Ver Kakau</a>
+<section>
+  <div class="titulo"><h2>Hoje</h2><small id="hoje-data"></small></div>
+  <div class="hoje" id="hoje"></div>
+</section>
+
+<div class="colunas">
+  <section>
+    <div class="titulo"><h2>Calendário</h2><select id="filtro-mes" aria-label="Mês"></select></div>
+    <div class="cartao"><div class="calendario" id="calendario"></div><div class="legenda" id="legenda"></div></div>
+  </section>
+  <section>
+    <div class="titulo"><h2>Por dia</h2></div>
+    <div class="cartao tabela" id="dias"></div>
+  </section>
 </div>
 
-<div class="tabela" id="saida">Carregando…</div>
-<div class="info" id="info"></div>
+<section>
+  <div class="titulo"><h2>Por mês</h2><small>média por dia</small></div>
+  <div class="cartao tabela" id="meses"></div>
+</section>
+<div class="info" id="info">Carregando…</div>
 </div>
-<script src="../app.js"></script>
+<script src="../app.js?v=2"></script>
 </body>
 </html>
