@@ -40,7 +40,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;",
 
 let gasto = 0;      // gasto diário estimado (kcal), de dados/perfil.csv
 let meta = {};      // metas diárias: kcal, prot, carb, gord
-let dias = {};      // "AAAA-MM-DD" -> { itens, kcal, prot, carb, gord, treino, cardio, obs }
+let dias = {};      // "AAAA-MM-DD" -> { itens, kcal, prot, carb, gord, obs }
 
 // Gasto e metas vêm de dados/perfil.csv. Valor sem número (ex.: "pendente") aparece como "a preencher".
 const PENDENTE = '<span class="pendente">a preencher</span>';
@@ -87,7 +87,7 @@ let modo = "dia";
 const abertos = new Set();
 
 function dia(d) {
-  return dias[d] || (dias[d] = { itens: [], kcal: 0, prot: 0, carb: 0, gord: 0, treino: "", cardio: 0, obs: "" });
+  return dias[d] || (dias[d] = { itens: [], kcal: 0, prot: 0, carb: 0, gord: 0, obs: "" });
 }
 
 function montar(refeicoes, registros) {
@@ -101,8 +101,6 @@ function montar(refeicoes, registros) {
   for (const r of registros) {
     if (!r.data) continue;
     const d = dia(r.data);
-    d.treino = r.treino || d.treino;
-    d.cardio += num(r.cardio_min);
     d.obs = [d.obs, r.obs].filter(Boolean).join(" · ");
   }
   const meses = [...new Set(Object.keys(dias).map(d => d.slice(0, 7)))].sort().reverse();
@@ -115,40 +113,38 @@ function montar(refeicoes, registros) {
 function tabelaDias() {
   const filtro = document.getElementById("filtro-mes").value;
   const lista = Object.keys(dias).filter(d => !filtro || d.startsWith(filtro)).sort().reverse();
-  let h = `<table><tr><th>Dia</th>${cabecalhoMetas("")}<th class='txt'>Treino</th><th>Cardio</th><th class='txt'>Obs</th></tr>`;
-  if (!lista.length) return h + '<tr><td colspan="9" class="vazio">Nenhum registro ainda.</td></tr></table>';
-  const t = { kcal: 0, prot: 0, carb: 0, gord: 0, treinos: 0 };
+  let h = `<table><tr><th>Dia</th>${cabecalhoMetas("")}<th class='txt'>Obs</th></tr>`;
+  if (!lista.length) return h + '<tr><td colspan="7" class="vazio">Nenhum registro ainda.</td></tr></table>';
+  const t = { kcal: 0, prot: 0, carb: 0, gord: 0 };
   for (const k of lista) {
     const d = dias[k];
     t.kcal += d.kcal; t.prot += d.prot; t.carb += d.carb; t.gord += d.gord;
-    if (d.treino) t.treinos++;
     const seta = d.itens.length ? (abertos.has(k) ? "▾ " : "▸ ") : "";
     h += `<tr class="dia" data-dia="${k}"><td>${seta}${nomeDia(k)}</td><td>${vs(d.kcal, "kcal")}</td><td>${saldo(d.kcal)}</td><td>${vs(d.prot, "prot")}</td><td>${vs(d.carb, "carb")}</td><td>${vs(d.gord, "gord")}</td>`
-      + `<td class="txt">${esc(d.treino) || '<span class="vazio">—</span>'}</td><td>${d.cardio ? fmt(d.cardio) + " min" : '<span class="vazio">—</span>'}</td><td class="obs">${esc(d.obs)}</td></tr>`;
+      + `<td class="obs">${esc(d.obs)}</td></tr>`;
     if (abertos.has(k)) {
       for (const i of d.itens) {
-        h += `<tr class="item"><td>${esc(i.refeicao)}: ${esc(i.alimento)}${i.qtd_g ? " · " + esc(i.qtd_g) + " g" : ""}</td><td>${fmt(num(i.kcal))}</td><td></td><td>${fmt(num(i.prot))}</td><td>${fmt(num(i.carb))}</td><td>${fmt(num(i.gord))}</td><td colspan="3"></td></tr>`;
+        h += `<tr class="item"><td>${esc(i.refeicao)}: ${esc(i.alimento)}${i.qtd_g ? " · " + esc(i.qtd_g) + " g" : ""}</td><td>${fmt(num(i.kcal))}</td><td></td><td>${fmt(num(i.prot))}</td><td>${fmt(num(i.carb))}</td><td>${fmt(num(i.gord))}</td><td></td></tr>`;
       }
     }
   }
   const n = lista.length;
-  h += `<tr class="total"><td>Média (${n} dia${n > 1 ? "s" : ""})</td><td>${vs(t.kcal / n, "kcal")}</td><td>${saldo(t.kcal / n)}</td><td>${vs(t.prot / n, "prot")}</td><td>${vs(t.carb / n, "carb")}</td><td>${vs(t.gord / n, "gord")}</td><td class="txt">${t.treinos} treino${t.treinos === 1 ? "" : "s"}</td><td colspan="2"></td></tr>`;
+  h += `<tr class="total"><td>Média (${n} dia${n > 1 ? "s" : ""})</td><td>${vs(t.kcal / n, "kcal")}</td><td>${saldo(t.kcal / n)}</td><td>${vs(t.prot / n, "prot")}</td><td>${vs(t.carb / n, "carb")}</td><td>${vs(t.gord / n, "gord")}</td><td></td></tr>`;
   return h + "</table>";
 }
 
 function tabelaMeses() {
   const meses = {};
   for (const [k, d] of Object.entries(dias)) {
-    const m = meses[k.slice(0, 7)] || (meses[k.slice(0, 7)] = { dias: 0, kcal: 0, prot: 0, carb: 0, gord: 0, treinos: 0, cardio: 0 });
-    m.dias++; m.kcal += d.kcal; m.prot += d.prot; m.carb += d.carb; m.gord += d.gord; m.cardio += d.cardio;
-    if (d.treino) m.treinos++;
+    const m = meses[k.slice(0, 7)] || (meses[k.slice(0, 7)] = { dias: 0, kcal: 0, prot: 0, carb: 0, gord: 0 });
+    m.dias++; m.kcal += d.kcal; m.prot += d.prot; m.carb += d.carb; m.gord += d.gord;
   }
   const lista = Object.keys(meses).sort().reverse();
-  let h = `<table><tr><th>Mês</th><th>Dias</th><th>kcal total</th>${cabecalhoMetas("/dia")}<th>Treinos</th><th>Cardio</th></tr>`;
-  if (!lista.length) return h + '<tr><td colspan="10" class="vazio">Nenhum registro ainda.</td></tr></table>';
+  let h = `<table><tr><th>Mês</th><th>Dias</th><th>kcal total</th>${cabecalhoMetas("/dia")}</tr>`;
+  if (!lista.length) return h + '<tr><td colspan="8" class="vazio">Nenhum registro ainda.</td></tr></table>';
   for (const k of lista) {
     const m = meses[k];
-    h += `<tr><td>${nomeMes(k)}</td><td>${m.dias}</td><td>${fmt(m.kcal)}</td><td>${vs(m.kcal / m.dias, "kcal")}</td><td>${saldo(m.kcal / m.dias)}</td><td>${vs(m.prot / m.dias, "prot")}</td><td>${vs(m.carb / m.dias, "carb")}</td><td>${vs(m.gord / m.dias, "gord")}</td><td>${m.treinos}</td><td>${m.cardio ? fmt(m.cardio) + " min" : "—"}</td></tr>`;
+    h += `<tr><td>${nomeMes(k)}</td><td>${m.dias}</td><td>${fmt(m.kcal)}</td><td>${vs(m.kcal / m.dias, "kcal")}</td><td>${saldo(m.kcal / m.dias)}</td><td>${vs(m.prot / m.dias, "prot")}</td><td>${vs(m.carb / m.dias, "carb")}</td><td>${vs(m.gord / m.dias, "gord")}</td></tr>`;
   }
   return h + "</table>";
 }

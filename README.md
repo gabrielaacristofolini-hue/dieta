@@ -1,4 +1,4 @@
-# Dieta e Treino
+# Dieta
 
 Site estático (GitHub Pages, sem build) com o consumo por dia e por mês, uma página por pessoa:
 
@@ -8,7 +8,7 @@ Site estático (GitHub Pages, sem build) com o consumo por dia e por mês, uma p
 Cada pasta tem os próprios dados em `dados/`:
 
 - `refeicoes.csv`: uma linha por alimento: `data,refeicao,alimento,qtd_g,kcal,prot,carb,gord`
-- `dias.csv`: uma linha por dia: `data,treino,cardio_min,obs`
+- `dias.csv`: observações do dia, opcional: `data,obs`
 - `perfil.csv`: peso, altura, idade, gasto diário estimado e metas. Valor `pendente` aparece na página como "a preencher"
 
 `app.js` e `estilo.css`, na raiz, são compartilhados pelas duas páginas.
